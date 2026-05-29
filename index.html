@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>✦ 阅读器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500;600&family=ZCOOL+XiaoWei&family=Ma+Shan+Zheng&family=Liu+Jian+Mao+Cao&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{
+  --bg-home:linear-gradient(135deg,#fdf6ff 0%,#fce8f3 30%,#eef0ff 60%,#fef0f8 100%);
+  --card-bg:rgba(255,255,255,0.72);
+  --card-border:rgba(230,190,230,0.45);
+  --card-shadow:0 4px 24px rgba(200,160,220,0.15);
+  --accent:#c17dc7;--accent2:#a89fd4;
+  --accent-soft:rgba(193,125,199,0.12);
+  --text-main:#3a2e42;--text-sub:#9187a0;--text-muted:#c0b8ca;
+  --tag-bg:rgba(168,159,212,0.15);
+  --star-color:#e0a0cc;
+  --btn-primary:linear-gradient(135deg,#d4a0d4 0%,#a89fd4 100%);
+  --modal-bg:rgba(253,246,255,0.98);
+  --divider:rgba(200,170,210,0.3);
+  --scrollbar:rgba(193,125,199,0.3);
+  --radius:16px;--tr:0.22s cubic-bezier(.4,0,.2,1);
+  --read-bg:#F7F0E2;--read-text:#3C2F1E;--read-sub:#7A6450;
+  --read-lh:1.95;--read-fs:18px;
+  --read-font:"Noto Serif SC","STSong",serif;
+  --read-bar:rgba(247,240,226,0.97);
+  --hl-yellow:rgba(255,220,50,0.45);--hl-pink:rgba(255,130,160,0.35);
+  --hl-blue:rgba(100,180,255,0.35);--hl-green:rgba(80,210,140,0.35);
+  --hl-marker:rgba(255,230,0,0.58);
+}
+[data-theme="dark"]{
+  --bg-home:linear-gradient(135deg,#12101a 0%,#1a1224 40%,#10121e 100%);
+  --card-bg:rgba(30,24,42,0.85);--card-border:rgba(100,80,140,0.3);
+  --card-shadow:0 4px 24px rgba(0,0,0,0.4);
+  --accent:#b47fc7;--accent-soft:rgba(180,127,199,0.1);
+  --text-main:#e8dcf5;--text-sub:#9a8db0;--text-muted:#5a5068;
+  --tag-bg:rgba(100,80,140,0.25);--star-color:#c07898;
+  --btn-primary:linear-gradient(135deg,#8a5a9a 0%,#6860a8 100%);
+  --modal-bg:rgba(22,18,32,0.98);
+  --divider:rgba(100,80,140,0.25);--scrollbar:rgba(140,100,170,0.3);
+  --read-bg:#1c1810;--read-text:#e8d8c0;--read-sub:#a89070;
+  --read-bar:rgba(20,16,10,0.97);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;-webkit-font-smoothing:antialiased}
+body{font-family:"Noto Serif SC",serif;background:var(--bg-home);color:var(--text-main);min-height:100vh;overflow-x:hidden;transition:background var(--tr),color var(--tr)}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--scrollbar);border-radius:99px}
+button{font-family:inherit;cursor:pointer}
+
+/* STARS */
+.stars-bg{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.star{position:absolute;color:var(--star-color);opacity:.35;animation:fstar 6s ease-in-out infinite}
+@keyframes fstar{0%,100%{transform:translateY(0) rotate(0);opacity:.25}50%{transform:translateY(-14px) rotate(18deg);opacity:.65}}
+.deco{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(70px);opacity:.14}
+.deco1{width:320px;height:320px;background:radial-gradient(circle,#e8b0e8,transparent 70%);top:-60px;right:-80px}
+.deco2{width:220px;height:220px;background:radial-gradient(circle,#a8a0e8,transparent 70%);bottom:80px;left:-50px}
+[data-theme="dark"] .deco{opacity:.07}
+
+/* PAGES */
+.page{display:none;min-height:100vh;position:relative;z-index:1;flex-direction:column}
+.page.active{display:flex}
+
+/* ── HOME ── */
+#page-home{padding-bottom:72px;font-family:"PingFang SC",-apple-system,"Helvetica Neue",sans-serif}
+.home-header{padding:28px 24px 12px;display:flex;align-items:center;justify-content:space-between}
+.logo-star{font-size:22px;color:var(--accent);animation:spin 5s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.header-right{display:flex;gap:8px;align-items:center}
+.icon-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--card-border);background:var(--card-bg);display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--text-sub);backdrop-filter:blur(8px);transition:all var(--tr)}
+.icon-btn:hover{background:var(--accent-soft);color:var(--accent)}
+.theme-toggle{width:40px;height:22px;background:var(--tag-bg);border:1px solid var(--card-border);border-radius:99px;cursor:pointer;position:relative;transition:background var(--tr)}
+.theme-toggle::after{content:"";position:absolute;width:16px;height:16px;background:var(--accent);border-radius:50%;top:2px;left:2px;transition:transform var(--tr)}
+[data-theme="dark"] .theme-toggle::after{transform:translateX(18px)}
+.home-hero{padding:4px 24px 20px}
+.home-hero h2{font-family:"PingFang SC",-apple-system,sans-serif;font-size:22px;font-weight:500;line-height:1.4;letter-spacing:.01em}
+.home-hero p{font-size:13px;color:var(--text-sub);margin-top:4px;font-family:"PingFang SC",-apple-system,sans-serif}
+.hero-dots{display:flex;gap:5px;margin-top:8px}
+.hero-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.3}
+.hero-dot:nth-child(2){opacity:.6;background:var(--accent2)}
+.hero-dot:nth-child(3){opacity:.9}
+.import-zone{margin:0 16px;border:2px dashed var(--card-border);border-radius:var(--radius);background:var(--card-bg);padding:20px;text-align:center;cursor:pointer;transition:all var(--tr);backdrop-filter:blur(12px)}
+.import-zone:hover{border-color:var(--accent);background:var(--accent-soft)}
+.import-zone-icon{font-size:26px;margin-bottom:4px}
+.import-zone p{font-size:13px;color:var(--text-sub);font-family:"PingFang SC",-apple-system,sans-serif}
+.import-zone span{color:var(--accent)}
+#file-input{display:none}
+
+/* Search bar */
+.search-wrap{margin:12px 16px 0;position:relative}
+.search-input{width:100%;height:38px;border-radius:12px;border:1px solid var(--card-border);background:var(--card-bg);backdrop-filter:blur(10px);padding:0 14px 0 36px;font-size:13px;color:var(--text-main);outline:none;transition:all var(--tr);font-family:"PingFang SC",-apple-system,sans-serif}
+.search-input::placeholder{color:var(--text-muted)}
+.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text-muted);pointer-events:none}
+
+.sec-title{padding:22px 24px 10px;font-size:11px;letter-spacing:.1em;color:var(--text-muted);text-transform:uppercase;display:flex;align-items:center;gap:8px;font-family:"PingFang SC",-apple-system,sans-serif}
+.sec-title::after{content:"";flex:1;height:1px;background:var(--divider)}
+
+/* Shelf view toggle */
+.shelf-toggle{display:flex;gap:4px;margin-left:auto;flex-shrink:0}
+.shelf-toggle::before{content:none}
+.shelf-toggle-btn{width:24px;height:24px;border-radius:6px;border:1px solid var(--card-border);background:var(--card-bg);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text-muted);cursor:pointer;transition:all var(--tr);padding:0}
+.shelf-toggle-btn.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.shelf-toggle-btn:hover{color:var(--accent)}
+
+.shelf{padding:0 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+.shelf.list-mode{display:flex;flex-direction:column;gap:0;padding:0 14px}
+
+.book-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--radius);padding:12px 11px 11px;cursor:pointer;transition:all var(--tr);backdrop-filter:blur(10px);box-shadow:var(--card-shadow);position:relative;overflow:hidden}
+.book-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--btn-primary);opacity:.6}
+.book-card:hover{transform:translateY(-3px);box-shadow:0 8px 32px rgba(193,125,199,.22);border-color:var(--accent)}
+.book-cover{width:100%;height:86px;border-radius:8px;margin-bottom:9px;display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;overflow:hidden}
+.book-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 60%,rgba(0,0,0,.14) 100%)}
+.book-title{font-size:13px;font-weight:500;line-height:1.4;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:"PingFang SC",-apple-system,sans-serif}
+.book-meta{font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;font-family:"PingFang SC",-apple-system,sans-serif}
+.book-bar{height:2px;background:var(--divider);border-radius:99px;margin-top:7px;overflow:hidden}
+.book-bar-fill{height:100%;background:var(--btn-primary);border-radius:99px;transition:width .5s}
+.book-del{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:rgba(200,80,80,.15);border:none;font-size:11px;color:#c84040;display:none;align-items:center;justify-content:center}
+.book-card:hover .book-del{display:flex}
+.book-del:hover{background:rgba(200,80,80,.3)}
+
+/* List mode book item */
+.book-list-item{display:flex;align-items:center;gap:14px;padding:13px 16px;cursor:pointer;transition:all var(--tr);border-radius:12px;background:rgba(255,255,255,0.18);backdrop-filter:blur(6px);border:1px solid rgba(230,190,230,0.15);margin-bottom:6px;position:relative}
+[data-theme="dark"] .book-list-item{background:rgba(255,255,255,0.04);border-color:rgba(100,80,140,0.12)}
+.book-list-item:hover{background:rgba(255,255,255,0.35);border-color:var(--accent);transform:translateX(4px)}
+[data-theme="dark"] .book-list-item:hover{background:rgba(255,255,255,0.08)}
+.book-list-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.book-list-title{flex:1;font-size:14px;font-weight:400;color:var(--text-main);font-family:"PingFang SC",-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book-list-info{font-size:11px;color:var(--text-muted);white-space:nowrap;font-family:"PingFang SC",-apple-system,sans-serif}
+.book-list-del{width:18px;height:18px;border-radius:50%;background:rgba(200,80,80,.1);border:none;font-size:10px;color:#c84040;display:none;align-items:center;justify-content:center;flex-shrink:0}
+.book-list-item:hover .book-list-del{display:flex}
+
+.empty-shelf{padding:40px 24px;text-align:center;color:var(--text-muted);font-size:13px;line-height:2;font-family:"PingFang SC",-apple-system,sans-serif}
+
+/* ── READING ── */
+#page-read{background:var(--read-bg);transition:background var(--tr)}
+
+/* sidebar overlay */
+.read-sidebar{position:fixed;top:0;left:0;width:270px;height:100vh;background:var(--read-bar);border-right:1px solid rgba(120,100,80,.12);overflow-y:auto;z-index:200;display:flex;flex-direction:column;transform:translateX(-100%);transition:transform var(--tr);box-shadow:4px 0 24px rgba(0,0,0,.12)}
+.read-sidebar.open{transform:translateX(0)}
+.sb-overlay{position:fixed;inset:0;background:rgba(0,0,0,.18);z-index:199;display:none}
+.sb-overlay.show{display:block}
+.sb-header{padding:20px 16px 12px;border-bottom:1px solid rgba(120,100,80,.1);flex-shrink:0}
+.sb-book-title{font-family:"ZCOOL XiaoWei",serif;font-size:15px;color:var(--read-text);line-height:1.5;margin-bottom:3px}
+.sb-label{font-size:11px;color:var(--read-sub);letter-spacing:.07em}
+.toc-list{flex:1;overflow-y:auto;padding:6px 0}
+.toc-item{padding:9px 18px;font-size:13px;color:var(--read-sub);cursor:pointer;transition:all var(--tr);border-left:3px solid transparent;line-height:1.5;position:relative}
+.toc-item:hover{background:rgba(120,100,80,.06);color:var(--read-text)}
+.toc-item.active{color:#8B5E3C;border-left-color:#8B5E3C;background:rgba(139,94,60,.07);font-weight:500}
+.note-badge{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:rgba(193,125,199,.25);font-size:9px;color:var(--accent);display:flex;align-items:center;justify-content:center}
+
+/* read layout */
+.read-main{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+.read-topbar{background:var(--read-bar);border-bottom:1px solid rgba(120,100,80,.1);padding:0 14px;height:46px;display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative}
+.rt-back{height:30px;padding:0 12px;border-radius:7px;border:1px solid rgba(120,100,80,.18);background:rgba(255,255,255,.25);color:var(--read-sub);font-size:12px;display:flex;align-items:center;gap:3px;transition:all var(--tr)}
+.rt-back:hover{background:rgba(139,94,60,.1);color:var(--read-text)}
+[data-theme="dark"] .rt-back{background:rgba(255,255,255,.06)}
+.rt-chapter{position:absolute;left:50%;transform:translateX(-50%);font-family:"ZCOOL XiaoWei",serif;font-size:13px;color:var(--read-text);white-space:nowrap;overflow:hidden;max-width:200px;text-overflow:ellipsis;pointer-events:none}
+
+/* reading content */
+.read-content{flex:1;overflow-y:auto;padding:0;width:100%;position:relative}
+#read-body{
+  max-width:680px;
+  margin:auto;
+  padding:40px 25px 140px;
+  font-size:20px;
+  line-height:1.8;
+  color:#2b2b2b;
+  font-family:"PingFang SC",-apple-system,"Helvetica Neue",sans-serif;
+  word-break:break-all;
+}
+[data-theme="dark"] #read-body{color:#e0d4c0}
+#read-body p{margin-bottom:22px;text-indent:2em}
+#read-body p:first-child{text-indent:0}
+.ch-title{font-family:"ZCOOL XiaoWei",serif;font-size:20px;color:#2b2b2b;margin:40px 25px 28px;line-height:1.5;text-align:center;max-width:680px;margin-left:auto;margin-right:auto}
+[data-theme="dark"] .ch-title{color:#e0d4c0}
+.ch-title::after{content:"";display:block;width:36px;height:1px;background:rgba(120,100,80,.25);margin:10px auto 0}
+
+/* highlights */
+.hl-solid{background:none !important;border-bottom:2px solid #6B4C2A;border-radius:0}
+.hl-dot{background:none !important;border-bottom:2px dotted #6B4C2A;border-radius:0}
+.hl-wave{background:none !important;text-decoration:underline;text-decoration-style:wavy;text-decoration-color:#6B4C2A;text-underline-offset:3px}
+.hl-yellow{background:rgba(245,197,24,0.38) !important;border-radius:2px;padding:0 1px}
+.hl-pink{background:rgba(240,128,154,0.32) !important;border-radius:2px;padding:0 1px}
+.has-note{border-bottom:2px dotted #8B5E3C;cursor:pointer}
+
+#read-body{-webkit-touch-callout:none;-webkit-user-select:text;user-select:text}
+
+/* ── BOTTOM TOOLBAR ── */
+.read-btmbar{
+  position:fixed;bottom:0;left:0;right:0;z-index:150;
+  background:var(--read-bar);
+  border-top:1px solid rgba(120,100,80,.12);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  transition:transform var(--tr);
+}
+.read-btmbar.hidden{transform:translateY(100%)}
+
+.btm-nav-row{display:flex;align-items:center;justify-content:space-around;padding:6px 8px 2px}
+.btm-nav-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 10px;border-radius:10px;border:none;background:none;color:var(--read-sub);transition:all var(--tr);font-size:10px;min-width:52px}
+.btm-nav-btn:hover,.btm-nav-btn.sel{color:#8B5E3C;background:rgba(139,94,60,.08)}
+.btm-nav-btn .ic{font-size:18px}
+
+.btm-ann-row{display:flex;align-items:center;gap:4px;padding:4px 10px 8px;overflow-x:auto;scrollbar-width:none}
+.btm-ann-row::-webkit-scrollbar{display:none}
+.ann-lbl{font-size:10px;color:var(--read-sub);white-space:nowrap;flex-shrink:0;margin-right:2px}
+.ann-btn{height:24px;padding:0 9px;border-radius:99px;border:1px solid rgba(120,100,80,.15);background:transparent;font-size:11px;color:var(--read-sub);display:flex;align-items:center;gap:3px;white-space:nowrap;flex-shrink:0;transition:all var(--tr)}
+.ann-btn:hover,.ann-btn.sel{background:rgba(139,94,60,.1);border-color:rgba(139,94,60,.3);color:var(--read-text);font-weight:500}
+.sw{width:9px;height:9px;border-radius:2px;display:inline-block;flex-shrink:0}
+
+/* ── SELECTION TOOLTIP ── */
+.sel-tt{position:fixed;background:#2b2420;border-radius:10px;padding:5px 5px;display:none;z-index:500;gap:2px;box-shadow:0 4px 20px rgba(0,0,0,.28);align-items:center}
+.sel-tt.show{display:flex}
+.sel-tt::after{content:"";position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom:none;border-top-color:#2b2420}
+.stt-btn{width:30px;height:30px;border-radius:7px;border:none;background:transparent;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;transition:background var(--tr)}
+.stt-btn:hover{background:rgba(255,255,255,.14)}
+.stt-div{width:1px;height:18px;background:rgba(255,255,255,.18);flex-shrink:0;margin:0 2px}
+
+/* ── NOTE POPUP ── */
+.note-popup{
+  position:absolute;
+  left:25px; right:25px;
+  max-width:630px;
+  margin:0 auto;
+  background:var(--read-bar);
+  border:1px solid rgba(120,100,80,.22);
+  border-radius:14px;
+  padding:12px 13px 10px;
+  box-shadow:0 6px 24px rgba(0,0,0,.12);
+  z-index:600;
+  display:none;
+}
+.note-popup.show{display:block}
+.np-quote{font-size:12px;color:var(--read-sub);font-style:italic;border-left:3px solid #c9a87a;padding-left:8px;margin-bottom:8px;line-height:1.5;max-height:44px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.note-popup textarea{width:100%;border:none;background:rgba(120,100,80,.06);border-radius:8px;padding:7px 9px;font-family:"PingFang SC",-apple-system,sans-serif;font-size:16px;color:#2b2b2b;resize:none;outline:none;line-height:1.6;min-height:56px}
+[data-theme="dark"] .note-popup textarea{color:#e0d4c0}
+.note-popup textarea::placeholder{color:var(--read-sub);opacity:.5}
+.np-actions{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+.np-btn{height:26px;padding:0 12px;border-radius:6px;border:none;font-size:12px;transition:all var(--tr)}
+.np-save{background:#8B5E3C;color:#fff}
+.np-cancel{background:rgba(120,100,80,.1);color:var(--read-sub)}
+
+/* ── NOTES PAGE ── */
+#page-notes{background:var(--read-bg)}
+.notes-topbar{padding:14px 18px 10px;background:var(--read-bar);border-bottom:1px solid rgba(120,100,80,.1);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.notes-topbar h2{font-family:"ZCOOL XiaoWei",serif;font-size:16px;color:var(--read-text);flex:1}
+.ch-sel{padding:5px 9px;border-radius:8px;border:1px solid rgba(120,100,80,.2);background:rgba(255,255,255,.25);font-family:inherit;font-size:12px;color:var(--read-text);outline:none}
+[data-theme="dark"] .ch-sel{background:rgba(255,255,255,.06)}
+.notes-body{flex:1;overflow-y:auto;padding:0 0 80px}
+
+.note-tabs{display:flex;border-bottom:1px solid rgba(120,100,80,.1);background:var(--read-bar);flex-shrink:0}
+.note-tab{flex:1;padding:10px 4px;border:none;background:none;font-size:12px;color:var(--read-sub);transition:all var(--tr);display:flex;flex-direction:column;align-items:center;gap:2px;border-bottom:2px solid transparent}
+.note-tab .tab-icon{font-size:16px}
+.note-tab.active{color:#8B5E3C;border-bottom-color:#8B5E3C}
+.note-panel{display:none;padding:14px 16px}
+.note-panel.active{display:block}
+
+.note-item{background:rgba(255,255,255,.4);border:1px solid rgba(120,100,80,.1);border-radius:12px;padding:11px 13px;margin-bottom:10px;transition:all var(--tr);position:relative}
+[data-theme="dark"] .note-item{background:rgba(255,255,255,.04)}
+.ni-quote{font-size:13px;color:var(--read-text);line-height:1.65;padding-left:9px;margin-bottom:6px;font-style:italic;border-left:3px solid #c9a87a}
+.ni-quote.hl-yellow{border-left-color:#d4a017}.ni-quote.hl-pink{border-left-color:#d06080}
+.ni-quote.hl-blue{border-left-color:#5090d0}.ni-quote.hl-green{border-left-color:#40a870}
+.ni-quote.hl-marker{border-left-color:#c8a000}.ni-quote.note{border-left-color:#b47fc7}
+.ni-thought{font-size:12px;color:var(--read-sub);line-height:1.6;margin-top:4px}
+.ni-thought::before{content:"✍ "}
+.ni-meta{font-size:11px;color:rgba(120,100,80,.45);margin-top:6px;display:flex;justify-content:space-between;align-items:center}
+.ni-actions{display:flex;gap:4px}
+.ni-ai-btn{height:20px;padding:0 7px;border-radius:5px;background:rgba(193,125,199,.15);border:1px solid rgba(193,125,199,.3);color:var(--accent);font-size:10px;transition:all var(--tr)}
+.ni-ai-btn:hover{background:rgba(193,125,199,.28)}
+.ni-del{height:20px;padding:0 7px;border-radius:5px;background:rgba(180,80,80,.08);border:none;color:rgba(180,80,80,.5);font-size:10px;transition:all var(--tr)}
+.ni-del:hover{background:rgba(180,80,80,.15);color:#c84040}
+.ni-ai-result{font-size:12px;color:var(--text-sub);background:rgba(193,125,199,.07);border-radius:8px;padding:8px 10px;margin-top:7px;line-height:1.7;display:none;white-space:pre-wrap}
+.ni-ai-result.show{display:block}
+
+/* AI global panel */
+.ai-panel{background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;margin:14px 16px;overflow:hidden;backdrop-filter:blur(8px)}
+.ai-head{padding:10px 14px;background:linear-gradient(135deg,rgba(193,125,199,.08),rgba(168,159,212,.05));border-bottom:1px solid var(--divider);display:flex;align-items:center;gap:7px}
+.ai-head h3{font-size:13px;font-family:"ZCOOL XiaoWei",serif;color:var(--text-main);flex:1}
+.ai-acts{padding:8px 14px;display:flex;gap:6px}
+.ai-btn{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:8px;background:var(--btn-primary);border:none;color:#fff;font-size:11px;transition:opacity var(--tr)}
+.ai-btn:hover{opacity:.85}.ai-btn:disabled{opacity:.45;cursor:not-allowed}
+.ai-result{padding:10px 14px;font-size:12px;line-height:1.8;color:var(--text-sub);white-space:pre-wrap;min-height:40px}
+
+/* ── TTS PLAYER ── */
+.tts-player{position:fixed;bottom:76px;right:18px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:18px;padding:13px 14px 11px;min-width:196px;box-shadow:0 8px 32px rgba(0,0,0,.14);backdrop-filter:blur(16px);z-index:400;display:none;flex-direction:column;gap:8px}
+.tts-player.show{display:flex}
+.tts-x{position:absolute;top:8px;right:10px;background:none;border:none;font-size:13px;color:var(--text-muted)}
+.tts-x:hover{color:var(--text-main)}
+.tts-title{font-size:12px;color:var(--text-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+.tts-prog{height:3px;background:var(--divider);border-radius:99px;overflow:hidden}
+.tts-fill{height:100%;background:var(--btn-primary);width:0%;transition:width .4s}
+.tts-ctrls{display:flex;align-items:center;gap:7px;justify-content:center}
+.tts-btn{width:30px;height:30px;border-radius:50%;border:1px solid var(--card-border);background:var(--accent-soft);color:var(--accent);font-size:13px;display:flex;align-items:center;justify-content:center;transition:all var(--tr)}
+.tts-btn:hover{background:var(--accent);color:#fff}
+.tts-btn.big{width:36px;height:36px;font-size:15px}
+.tts-spd{font-size:11px;font-weight:600;color:var(--text-sub);background:var(--tag-bg);border:1px solid var(--card-border);border-radius:6px;padding:2px 6px}
+.tts-spd:hover{color:var(--accent);border-color:var(--accent)}
+
+/* ── SETTINGS ── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:1000;align-items:flex-end;backdrop-filter:blur(4px)}
+.overlay.show{display:flex}
+.modal-sheet{background:var(--modal-bg);width:100%;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px 22px 44px;animation:sup .28s cubic-bezier(.4,0,.2,1);max-height:88vh;overflow-y:auto}
+@keyframes sup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{width:38px;height:4px;background:var(--divider);border-radius:99px;margin:0 auto 14px}
+.modal-title{font-family:"ZCOOL XiaoWei",serif;font-size:17px;color:var(--text-main);margin-bottom:16px}
+.set-row{display:flex;align-items:center;padding:11px 0;border-bottom:1px solid var(--divider);gap:10px}
+.set-row:last-child{border-bottom:none}
+.set-label{flex:1;font-size:13px;color:var(--text-main)}
+.set-sub{font-size:11px;color:var(--text-muted);margin-top:2px}
+.fs-ctrl{display:flex;align-items:center;gap:7px}
+.fs-ctrl button{width:27px;height:27px;border-radius:50%;border:1px solid var(--card-border);background:var(--card-bg);font-size:15px;color:var(--text-main);display:flex;align-items:center;justify-content:center;transition:all var(--tr)}
+.fs-ctrl button:hover{background:var(--accent-soft)}
+.fs-ctrl span{width:32px;text-align:center;font-size:13px;color:var(--text-main)}
+.api-in{width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--card-bg);font-size:14px;color:var(--text-main);outline:none;margin-top:5px;transition:border-color var(--tr);font-family:monospace}
+.api-in:focus{border-color:var(--accent)}
+.api-note{font-size:11px;color:var(--text-muted);padding:5px 8px;background:var(--tag-bg);border-radius:6px;margin-top:5px;line-height:1.5}
+.sel-ctrl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sel-opt{padding:5px 12px;border-radius:99px;border:1px solid var(--card-border);background:var(--card-bg);font-size:12px;color:var(--text-sub);cursor:pointer;transition:all var(--tr)}
+.sel-opt.active,.sel-opt:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.voice-sel{padding:5px 9px;border-radius:8px;border:1px solid var(--card-border);background:var(--card-bg);font-size:12px;color:var(--text-main);outline:none;font-family:inherit}
+.done-btn{width:100%;margin-top:16px;padding:10px;border-radius:10px;background:var(--btn-primary);border:none;color:#fff;font-size:14px;font-family:inherit;transition:opacity var(--tr)}
+.done-btn:hover{opacity:.88}
+
+/* BOTTOM HOME NAV */
+.bnav{position:fixed;bottom:0;left:0;right:0;height:58px;background:var(--card-bg);border-top:1px solid var(--card-border);display:flex;align-items:center;justify-content:space-around;backdrop-filter:blur(16px);z-index:100}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 18px;border-radius:10px;border:none;background:none;color:var(--text-muted);transition:all var(--tr)}
+.nav-item.active{color:var(--accent)}
+.nav-item:hover{color:var(--accent);background:var(--accent-soft)}
+.nav-icon{font-size:19px}.nav-lbl{font-size:10px}
+
+.toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:rgba(28,22,38,.88);color:#fff;padding:7px 18px;border-radius:99px;font-size:13px;z-index:3000;opacity:0;transition:opacity .28s;pointer-events:none;white-space:nowrap;backdrop-filter:blur(8px)}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="deco deco1"></div><div class="deco deco2"></div>
+<div class="stars-bg" id="stars-bg"></div>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <header class="home-header">
+    <span class="logo-star">✦</span>
+    <div class="header-right">
+      <button class="icon-btn" onclick="openHomeSettings()" title="设置">⚙</button>
+      <div style="position:relative">
+        <button class="icon-btn" id="data-btn" onclick="toggleDataMenu()" title="数据">⇅</button>
+        <div id="data-menu" style="display:none;position:absolute;top:42px;right:0;background:var(--modal-bg);border:1px solid var(--card-border);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.15);overflow:hidden;min-width:110px;z-index:999;backdrop-filter:blur(12px)">
+          <button onclick="exportAppData();toggleDataMenu()" style="width:100%;padding:11px 16px;border:none;background:none;text-align:left;font-size:13px;color:var(--text-main);cursor:pointer;border-bottom:1px solid var(--divider)">↑ 导出数据</button>
+          <label for="import-app-json" style="display:block;padding:11px 16px;font-size:13px;color:var(--text-main);cursor:pointer" onclick="toggleDataMenu()">↓ 导入数据</label>
+        </div>
+      </div>
+      <input type="file" id="import-app-json" accept=".json" style="display:none" onchange="importAppData(event)">
+      <div class="theme-toggle" onclick="toggleTheme()"></div>
+    </div>
+  </header>
+  <div class="home-hero">
+    <h2>你的专属阅读空间 ✦</h2>
+    <p>导入书籍，随时阅读、做笔记、听书</p>
+    <div class="hero-dots"><div class="hero-dot"></div><div class="hero-dot"></div><div class="hero-dot"></div></div>
+  </div>
+  <label class="import-zone" for="file-input">
+    <div class="import-zone-icon">📚</div>
+    <p>点击导入 · <span>TXT / ePub</span></p>
+    <p style="font-size:11px;margin-top:3px;opacity:.55">支持拖放</p>
+  </label>
+  <input type="file" id="file-input" accept=".txt,.epub" multiple onchange="handleFileImport(event)">
+  
+  <!-- Search bar -->
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input class="search-input" id="search-input" type="text" placeholder="搜索书架…" oninput="renderShelf()">
+  </div>
+
+  <div class="sec-title">
+    我的书架
+    <div class="shelf-toggle">
+      <button class="shelf-toggle-btn active" id="view-grid" onclick="setShelfView('grid')" title="网格视图">⊞</button>
+      <button class="shelf-toggle-btn" id="view-list" onclick="setShelfView('list')" title="列表视图">☰</button>
+    </div>
+  </div>
+  <div class="shelf" id="shelf"></div>
+  <div id="empty-shelf" style="display:none;padding:40px 24px;text-align:center;color:var(--text-muted);font-size:13px;line-height:2">
+    <span style="font-size:30px;display:block;margin-bottom:6px">✦</span>还没有书籍<br>导入一本开始阅读吧
+  </div>
+</div>
+
+<!-- READING -->
+<div class="page" id="page-read">
+  <div class="sb-overlay" id="sb-overlay" onclick="closeSidebar()"></div>
+  <aside class="read-sidebar" id="read-sidebar">
+    <div class="sb-header">
+      <div class="sb-book-title" id="sb-title">书名</div>
+      <div class="sb-label">目录</div>
+    </div>
+    <div class="toc-list" id="toc-list"></div>
+  </aside>
+  <div class="read-main">
+    <div class="read-topbar">
+      <button class="rt-back" onclick="navBack()">← 返回</button>
+      <div class="rt-chapter" id="rt-chapter">章节</div>
+    </div>
+    <div class="read-content" id="read-content">
+      <div class="ch-title" id="ch-title">章节标题</div>
+      <div id="read-body"></div>
+      <div class="note-popup" id="note-popup">
+        <div class="np-quote" id="np-quote"></div>
+        <textarea id="np-input" placeholder="写下你的想法（选填）…" rows="3"></textarea>
+        <div class="np-actions">
+          <button class="np-btn np-cancel" onclick="cancelNote()">取消</button>
+          <button class="np-btn np-save" onclick="saveNote()">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="read-btmbar hidden" id="read-btmbar">
+    <div class="btm-nav-row">
+      <button class="btm-nav-btn" onclick="toggleSidebar()"><span class="ic">☰</span><span>目录</span></button>
+      <button class="btm-nav-btn" onclick="openNotesView()"><span class="ic">✎</span><span>笔记</span></button>
+      <button class="btm-nav-btn" onclick="startTTS()"><span class="ic">🔊</span><span>听书</span></button>
+      <button class="btm-nav-btn" onclick="openSettings()"><span class="ic">Aa</span><span>字体</span></button>
+    </div>
+    <div class="btm-ann-row">
+      <span class="ann-lbl">标注：</span>
+      <button class="ann-btn" id="ab-solid" onclick="setMode('hl-solid')" title="实线">
+        <span style="display:inline-block;width:18px;height:2px;background:#6B4C2A;border-radius:1px;vertical-align:middle"></span>
+      </button>
+      <button class="ann-btn" id="ab-dot" onclick="setMode('hl-dot')" title="点线">
+        <span style="display:inline-block;width:18px;height:0;border-bottom:2px dotted #6B4C2A;vertical-align:middle"></span>
+      </button>
+      <button class="ann-btn" id="ab-wave" onclick="setMode('hl-wave')" title="波浪">
+        <span style="display:inline-block;font-size:13px;color:#6B4C2A;letter-spacing:-2px;line-height:1;vertical-align:middle">∿∿</span>
+      </button>
+      <div style="width:1px;height:16px;background:rgba(120,100,80,.18);flex-shrink:0;margin:0 2px"></div>
+      <button class="ann-btn ann-dot" id="ab-yellow" onclick="setMode('hl-yellow')" title="黄色马克">
+        <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#F5C518;vertical-align:middle"></span>
+      </button>
+      <button class="ann-btn ann-dot" id="ab-pink" onclick="setMode('hl-pink')" title="粉色马克">
+        <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#F0809A;vertical-align:middle"></span>
+      </button>
+      <div style="width:1px;height:16px;background:rgba(120,100,80,.18);flex-shrink:0;margin:0 2px"></div>
+      <button class="ann-btn" id="ab-note" onclick="setMode('note')">✍</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTES -->
+<div class="page" id="page-notes">
+  <div class="notes-topbar">
+    <button class="rt-back" onclick="navBack()">← 返回</button>
+    <h2 id="notes-title">笔记</h2>
+    <select class="ch-sel" id="ch-filter" onchange="renderNotes()"><option value="all">全部</option></select>
+  </div>
+  <div class="notes-body">
+    <div class="ai-panel">
+      <div class="ai-head"><span>✦</span><h3>AI 笔记分析</h3></div>
+      <div class="ai-acts">
+        <button class="ai-btn" onclick="aiAnalyze('single')">✦ 本章分析</button>
+        <button class="ai-btn" onclick="aiAnalyze('all')">✦ 全书总结</button>
+        <button class="ai-btn" style="background:var(--tag-bg);color:var(--text-sub);border:1px solid var(--card-border)" onclick="openApiSettings()">⚙ API</button>
+      </div>
+      <div class="ai-result" id="ai-result">等待分析…让 AI 归类整理你的笔记要点。</div>
+    </div>
+    <div id="notes-list" style="padding:0 16px 80px"></div>
+  </div>
+</div>
+
+<!-- SELECTION TOOLTIP -->
+<div class="sel-tt" id="sel-tt">
+  <button class="stt-btn" onclick="applyTT('hl-solid')" title="实线">
+    <span style="display:block;width:18px;height:2px;background:#6B4C2A;border-radius:1px"></span>
+  </button>
+  <button class="stt-btn" onclick="applyTT('hl-dot')" title="点线">
+    <span style="display:block;width:18px;height:0;border-bottom:2px dotted #6B4C2A"></span>
+  </button>
+  <button class="stt-btn" onclick="applyTT('hl-wave')" title="波浪">
+    <span style="font-size:13px;color:#6B4C2A;letter-spacing:-2px;line-height:1">∿∿</span>
+  </button>
+  <div class="stt-div"></div>
+  <button class="stt-btn" onclick="applyTT('hl-yellow')" title="黄色">
+    <span style="display:block;width:14px;height:14px;border-radius:50%;background:#F5C518"></span>
+  </button>
+  <button class="stt-btn" onclick="applyTT('hl-pink')" title="粉色">
+    <span style="display:block;width:14px;height:14px;border-radius:50%;background:#F0809A"></span>
+  </button>
+  <div class="stt-div"></div>
+  <button class="stt-btn" onclick="applyTT('note')" title="写想法">✍</button>
+</div>
+
+<!-- TTS PLAYER -->
+<div class="tts-player" id="tts-player">
+  <button class="tts-x" onclick="closeTTS()">✕</button>
+  <div class="tts-title" id="tts-title">…</div>
+  <div class="tts-prog"><div class="tts-fill" id="tts-fill"></div></div>
+  <div class="tts-ctrls">
+    <button class="tts-btn" onclick="ttsSeek(-1)">⏮</button>
+    <button class="tts-btn big" id="tts-play" onclick="toggleTTS()">▶</button>
+    <button class="tts-btn" onclick="ttsSeek(1)">⏭</button>
+    <button class="tts-spd" id="tts-spd" onclick="cycleSpeed()">1×</button>
+    <button class="tts-spd" id="tts-voice-label" onclick="cycleVoice()" title="切换声音" style="max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">声音</button>
+  </div>
+</div>
+
+<!-- FONT SETTINGS -->
+<div class="overlay" id="settings-overlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">字体</div>
+    <div class="set-row">
+      <div class="set-label">字体大小<div class="set-sub">正文字号</div></div>
+      <div class="fs-ctrl"><button onclick="chFS(-1)">−</button><span id="fs-lbl">18</span><button onclick="chFS(1)">+</button></div>
+    </div>
+    <div class="set-row">
+      <div class="set-label">行间距</div>
+      <div class="fs-ctrl"><button onclick="chLH(-.1)">−</button><span id="lh-lbl">1.95</span><button onclick="chLH(.1)">+</button></div>
+    </div>
+    <div class="set-row"><div class="set-label">字体选择</div></div>
+    <div class="sel-ctrl" id="font-opts">
+      <div class="sel-opt active" data-font='"Noto Serif SC","STSong",serif' onclick="pickFont(this)">宋体</div>
+      <div class="sel-opt" data-font='"PingFang SC",-apple-system,sans-serif' onclick="pickFont(this)">苹方</div>
+      <div class="sel-opt" data-font='"ZCOOL XiaoWei",serif' onclick="pickFont(this)">小魏</div>
+      <div class="sel-opt" data-font='"Ma Shan Zheng",cursive' onclick="pickFont(this)">马善政</div>
+      <div class="sel-opt" data-font='"Georgia",serif' onclick="pickFont(this)">Georgia</div>
+    </div>
+    <button class="done-btn" onclick="closeSettings()">完成</button>
+  </div>
+</div>
+
+<!-- HOME SETTINGS (API only for AI notes) -->
+<div class="overlay" id="home-settings-overlay" onclick="if(event.target===this)closeHomeSettings()">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">设置</div>
+    <div style="font-size:11px;color:var(--text-muted);letter-spacing:.08em;margin-bottom:8px;font-family:'PingFang SC',-apple-system,sans-serif">API 配置</div>
+    <div class="set-row"><div class="set-label">DeepSeek API Key<div class="set-sub">AI 笔记分析</div></div></div>
+    <input class="api-in" type="password" id="ds-key" placeholder="sk-…" oninput="saveKeys()">
+    <div class="api-note">Key 仅存储于本地浏览器，不上传服务器</div>
+    <div style="font-size:11px;color:var(--text-muted);letter-spacing:.08em;margin:16px 0 4px;font-family:'PingFang SC',-apple-system,sans-serif">听书设置</div>
+    <div class="api-note" style="margin-top:0">使用浏览器内置语音引擎，无需 API Key。<br>可用声音取决于你的操作系统。</div>
+    <div class="set-row" style="margin-top:6px">
+      <div class="set-label">语音选择<div class="set-sub">点击「刷新」加载系统声音</div></div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+      <select class="voice-sel" id="tts-voice-sel" style="flex:1" onchange="pickVoice()"></select>
+      <button style="height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--card-border);background:var(--card-bg);font-size:12px;color:var(--text-sub);cursor:pointer" onclick="loadVoiceList()">刷新</button>
+      <button style="height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--accent-soft);background:var(--accent-soft);font-size:12px;color:var(--accent);cursor:pointer" onclick="previewVoice()">试听</button>
+    </div>
+    <div class="api-note" style="margin-top:8px;font-size:10px;line-height:1.6" id="voice-tip">
+      💡 <b>如何获得更多/更好的声音：</b><br>
+      · macOS：系统设置 → 辅助功能 → 朗读内容 → 系统语音 → 管理声音 → 下载中文声音<br>
+      · Windows：自带微软中文声音，无需额外操作<br>
+      · iOS：设置 → 辅助功能 → 朗读内容 → 声音 → 中文<br>
+      ⚠️ 下载新声音后需<b>完全关闭浏览器再重新打开</b>，新声音才会生效
+    </div>
+    <button class="done-btn" onclick="closeHomeSettings()">完成</button>
+  </div>
+</div>
+
+<!-- HOME BOTTOM NAV -->
+<div class="bnav" id="bnav">
+  <button class="nav-item active" id="nav-home" onclick="gotoPage('home')"><span class="nav-icon">✦</span><span class="nav-lbl">书架</span></button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════
+//  IndexedDB for book content persistence
+// ════════════════════════════════════════
+const DB_NAME = "ReaderBooksDB";
+const DB_VER = 1;
+const STORE_NAME = "chapters";
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+async function saveChaptersToDB(bookId, chapters) {
+  try {
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    store.put(chapters, bookId);
+    return new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+  } catch (e) { console.error("IDB save error:", e); }
+}
+
+async function loadChaptersFromDB(bookId) {
+  try {
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.get(bookId);
+    return new Promise((res, rej) => {
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => rej(req.error);
+    });
+  } catch (e) { console.error("IDB load error:", e); return null; }
+}
+
+async function deleteChaptersFromDB(bookId) {
+  try {
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).delete(bookId);
+  } catch (e) { console.error("IDB delete error:", e); }
+}
+
+// ════ STATE ════
+let S = {
+  books: [], notes: {}, currentBookId: null, currentChIdx: 0,
+  settings: { fontSize: 18, lineHeight: 1.95, dsKey: "", font: '"Noto Serif SC","STSong",serif' },
+  theme: "light",
+  shelfView: "grid" // "grid" or "list"
+};
+const COLORS = ["linear-gradient(135deg,#d4a0d4,#a89fd4)", "linear-gradient(135deg,#f0b0a0,#d48080)", "linear-gradient(135deg,#a0d0e8,#6090c8)", "linear-gradient(135deg,#b8d8a0,#60a870)", "linear-gradient(135deg,#f0c870,#d09040)", "linear-gradient(135deg,#c0d0f0,#8090d0)"];
+const DOT_COLORS = ["#c17dc7", "#d48080", "#6090c8", "#60a870", "#d09040", "#8090d0"];
+
+function loadS() {
+  try {
+    const r = localStorage.getItem("gcv3");
+    if (r) {
+      const parsed = JSON.parse(r);
+      S = Object.assign(S, parsed);
+      // books in localStorage no longer have chapters (they're in IDB)
+      // but keep meta: id, title, chIdx, color, chapterCount, lastOpenedAt
+    }
+  } catch (e) {}
+}
+
+function saveS() {
+  try {
+    // Save books meta without chapters to localStorage (chapters are in IDB)
+    const toSave = {
+      ...S,
+      books: S.books.map(b => ({
+        id: b.id, title: b.title, chIdx: b.chIdx, color: b.color,
+        chapterCount: b.chapterCount || (b.chapters ? b.chapters.length : 0),
+        lastOpenedAt: b.lastOpenedAt || 0
+      }))
+    };
+    localStorage.setItem("gcv3", JSON.stringify(toSave));
+  } catch (e) { toast("存储已满"); }
+}
+
+// Export/import APP DATA
+function exportAppData() {
+  const out = {
+    notes: S.notes, settings: S.settings, theme: S.theme, shelfView: S.shelfView,
+    booksMeta: S.books.map(b => ({
+      id: b.id, title: b.title, chIdx: b.chIdx, color: b.color,
+      chapterCount: b.chapterCount || (b.chapters ? b.chapters.length : 0),
+      lastOpenedAt: b.lastOpenedAt || 0
+    }))
+  };
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "reader-data.json"; a.click();
+  toast("✦ 数据已导出（不含书籍正文）");
+}
+function importAppData(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (d.notes) S.notes = Object.assign(S.notes, d.notes);
+      if (d.settings) S.settings = Object.assign(S.settings, d.settings);
+      if (d.theme) S.theme = d.theme;
+      if (d.shelfView) S.shelfView = d.shelfView;
+      saveS(); applySettings(); renderShelf(); toast("✦ 数据已导入");
+    } catch { toast("文件格式错误"); }
+  }; r.readAsText(f);
+  e.target.value = "";
+}
+
+// ════ THEME ════
+function toggleTheme() { S.theme = S.theme === "light" ? "dark" : "light"; document.documentElement.setAttribute("data-theme", S.theme); saveS(); }
+
+// ════ FILE IMPORT ════
+async function handleFileImport(e) {
+  for (const f of e.target.files) {
+    if (f.name.endsWith(".txt")) await importTxt(f);
+    else if (f.name.endsWith(".epub")) await importEpub(f);
+  }
+  e.target.value = "";
+}
+async function importTxt(f) { addBook(f.name.replace(/\.txt$/, ""), parseTxtCh(await f.text())); }
+function parseTxtCh(t) {
+  const re = /^(第[零一二三四五六七八九十百千万\d]+[章节卷回部篇][^\n]*|Chapter\s*\d+[^\n]*|[序楔前]章[^\n]*)/gm;
+  const m = [...t.matchAll(re)];
+  if (m.length < 2) {
+    const c = [];
+    for (let i = 0; i < t.length; i += 2800) c.push({ title: "第" + (c.length + 1) + "段", content: t.slice(i, i + 2800) });
+    return c.length ? c : [{ title: "正文", content: t }];
+  }
+  return m.map((x, i) => ({ title: x[0].trim(), content: t.slice(x.index + x[0].length, i + 1 < m.length ? m[i + 1].index : t.length).trim() }));
+}
+
+async function importEpub(f) {
+  try {
+    const zip = await JSZip.loadAsync(f);
+
+    // Find OPF path from container.xml
+    let op = "";
+    const cxFile = zip.file("META-INF/container.xml");
+    if (cxFile) {
+      const cx = await cxFile.async("text");
+      const m = cx.match(/full-path="([^"]+\.opf)"/);
+      if (m) op = m[1];
+    }
+
+    // If no container.xml, search for .opf file
+    if (!op) {
+      for (const path of Object.keys(zip.files)) {
+        if (path.endsWith(".opf")) { op = path; break; }
+      }
+    }
+
+    const dir = op.includes("/") ? op.split("/").slice(0, -1).join("/") + "/" : "";
+    let chs = [];
+
+    if (op) {
+      const opfFile = zip.file(op);
+      if (opfFile) {
+        const opf = await opfFile.async("text");
+
+        // Parse manifest items
+        const hm = {};
+        const manifestRe = /\bid="([^"]+)"[^>]*\bhref="([^"]+)"/g;
+        for (const m of [...opf.matchAll(manifestRe)]) {
+          hm[m[1]] = m[2];
+        }
+
+        // Parse spine
+        const ids = [...opf.matchAll(/idref="([^"]+)"/g)].map(m => m[1]);
+
+        for (const id of ids.slice(0, 120)) {
+          let h = hm[id];
+          if (!h) continue;
+
+          // Decode URI-encoded paths
+          h = decodeURIComponent(h);
+
+          // Try multiple path resolutions
+          let htmlContent = null;
+          const pathsToTry = [dir + h, h];
+          if (h.startsWith("../")) {
+            // Handle relative paths
+            const parts = dir.split("/").filter(Boolean);
+            parts.pop();
+            pathsToTry.push(parts.join("/") + "/" + h.replace("../", ""));
+          }
+
+          for (const tryPath of pathsToTry) {
+            const file = zip.file(tryPath);
+            if (file) {
+              htmlContent = await file.async("text");
+              break;
+            }
+          }
+
+          // Also try case-insensitive match
+          if (!htmlContent) {
+            const lowerH = h.toLowerCase();
+            for (const [p, zf] of Object.entries(zip.files)) {
+              if (p.toLowerCase().endsWith(lowerH.split("/").pop())) {
+                htmlContent = await zf.async("text");
+                break;
+              }
+            }
+          }
+
+          if (!htmlContent) continue;
+
+          const doc = new DOMParser().parseFromString(htmlContent, "text/html");
+          doc.querySelectorAll("script,style,nav,link,meta").forEach(e => e.remove());
+
+          // Extract text more robustly
+          let textContent = "";
+          const body = doc.body || doc.documentElement;
+          if (body) {
+            // Walk through elements and collect text with paragraph breaks
+            const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, null, false);
+            let node;
+            while (node = walker.nextNode()) {
+              const t = node.textContent.trim();
+              if (t) textContent += t + "\n";
+            }
+          }
+          textContent = textContent.trim();
+
+          if (textContent.length < 20) continue;
+
+          // Get title from headings or filename
+          const tEl = doc.querySelector("h1,h2,h3,h4");
+          let title = tEl ? tEl.textContent.trim() : "";
+          if (!title) {
+            title = h.split("/").pop().replace(/\.xhtml?$/i, "").replace(/[-_]/g, " ");
+          }
+
+          chs.push({ title, content: textContent });
+        }
+      }
+    }
+
+    // Fallback: scan all xhtml files
+    if (!chs.length) {
+      const xhtmlFiles = [];
+      for (const [p, f2] of Object.entries(zip.files)) {
+        if (p.match(/\.xhtml?$/i) && !p.match(/toc|nav|ncx|cover/i) && !f2.dir) {
+          xhtmlFiles.push([p, f2]);
+        }
+      }
+      xhtmlFiles.sort((a, b) => a[0].localeCompare(b[0]));
+
+      for (const [p, f2] of xhtmlFiles) {
+        const html = await f2.async("text");
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        doc.querySelectorAll("script,style,nav,link,meta").forEach(e => e.remove());
+        const body = doc.body || doc.documentElement;
+        const c = (body?.innerText || "").trim();
+        if (c.length > 30) {
+          const tEl = doc.querySelector("h1,h2,h3");
+          const title = tEl ? tEl.textContent.trim() : p.split("/").pop().replace(/\.xhtml?$/i, "");
+          chs.push({ title, content: c });
+        }
+      }
+    }
+
+    if (chs.length) addBook(f.name.replace(/\.epub$/i, ""), chs);
+    else toast("ePub 解析失败，请确认文件格式");
+  } catch (e) { toast("ePub 错误：" + e.message); console.error(e); }
+}
+
+async function addBook(title, chapters) {
+  const id = "bk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
+  // Save chapters to IndexedDB
+  await saveChaptersToDB(id, chapters);
+
+  S.books.unshift({
+    id, title, chIdx: 0,
+    color: COLORS[S.books.length % COLORS.length],
+    chapterCount: chapters.length,
+    lastOpenedAt: Date.now(),
+    // Keep chapters in memory for current session
+    chapters
+  });
+  S.notes[id] = [];
+  saveS(); renderShelf();
+  toast("✦ 《" + title + "》已导入，共 " + chapters.length + " 章");
+}
+
+// ════ SHELF ════
+let shelfView = "grid";
+
+function setShelfView(mode) {
+  shelfView = mode;
+  S.shelfView = mode;
+  saveS();
+  document.getElementById("view-grid").classList.toggle("active", mode === "grid");
+  document.getElementById("view-list").classList.toggle("active", mode === "list");
+  renderShelf();
+}
+
+function renderShelf() {
+  const sh = document.getElementById("shelf"), em = document.getElementById("empty-shelf");
+  const query = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
+  sh.innerHTML = "";
+
+  // Sort: most recently opened first
+  const sorted = [...S.books].sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
+
+  // Filter by search
+  const filtered = query ? sorted.filter(b => b.title.toLowerCase().includes(query)) : sorted;
+
+  if (!filtered.length) {
+    if (!S.books.length) {
+      em.style.display = "";
+    } else {
+      em.style.display = "";
+      em.querySelector("span").textContent = "🔍";
+      em.innerHTML = '<span style="font-size:30px;display:block;margin-bottom:6px">🔍</span>没有找到匹配的书籍';
+    }
+    sh.classList.remove("list-mode");
+    return;
+  }
+  em.style.display = "none";
+
+  if (shelfView === "list") {
+    sh.classList.add("list-mode");
+    for (const b of filtered) {
+      const nc = (S.notes[b.id] || []).length;
+      const cc = b.chapterCount || (b.chapters ? b.chapters.length : 0);
+      const pct = cc ? Math.round((b.chIdx || 0) / cc * 100) : 0;
+      const dotColor = DOT_COLORS[S.books.indexOf(b) % DOT_COLORS.length];
+      const d = document.createElement("div");
+      d.className = "book-list-item";
+      d.innerHTML = `<span class="book-list-dot" style="background:${dotColor}"></span><span class="book-list-title">${esc(b.title)}</span><span class="book-list-info">${cc}章 · ${pct}%</span><button class="book-list-del" onclick="delBook(event,'${b.id}')">✕</button>`;
+      d.addEventListener("click", (e) => { if (!e.target.closest(".book-list-del")) openBook(b.id); });
+      sh.appendChild(d);
+    }
+  } else {
+    sh.classList.remove("list-mode");
+    for (const b of filtered) {
+      const nc = (S.notes[b.id] || []).length;
+      const cc = b.chapterCount || (b.chapters ? b.chapters.length : 0);
+      const pct = cc ? Math.round((b.chIdx || 0) / cc * 100) : 0;
+      const d = document.createElement("div"); d.className = "book-card";
+      d.innerHTML = `<div class="book-cover" style="background:${b.color}">📖</div><div class="book-title">${esc(b.title)}</div><div class="book-meta"><span>${cc}章</span><span>${nc}笔记</span></div><div class="book-bar"><div class="book-bar-fill" style="width:${pct}%"></div></div><button class="book-del" onclick="delBook(event,'${b.id}')">✕</button>`;
+      d.addEventListener("click", () => openBook(b.id));
+      sh.appendChild(d);
+    }
+  }
+}
+
+async function delBook(e, id) {
+  e.stopPropagation();
+  if (!confirm("确认删除？")) return;
+  S.books = S.books.filter(b => b.id !== id);
+  delete S.notes[id];
+  await deleteChaptersFromDB(id);
+  saveS(); renderShelf();
+  toast("已删除");
+}
+
+// ════ READING ════
+async function openBook(id) {
+  S.currentBookId = id;
+  const b = S.books.find(b => b.id === id);
+  if (!b) return;
+
+  // Update lastOpenedAt and move to front
+  b.lastOpenedAt = Date.now();
+  saveS();
+
+  // Load chapters from IDB if not in memory
+  if (!b.chapters || !b.chapters.length) {
+    const chapters = await loadChaptersFromDB(id);
+    if (!chapters) {
+      toast("书籍内容丢失，请重新导入");
+      return;
+    }
+    b.chapters = chapters;
+    b.chapterCount = chapters.length;
+  }
+
+  document.getElementById("sb-title").textContent = b.title;
+  buildTOC(b);
+  showChapter(b.chIdx || 0);
+  gotoPage("read");
+}
+
+function buildTOC(b) {
+  const toc = document.getElementById("toc-list"); toc.innerHTML = "";
+  b.chapters.forEach((ch, i) => {
+    const nc = (S.notes[b.id] || []).filter(n => n.chapterIdx === i).length;
+    const el = document.createElement("div"); el.className = "toc-item" + (i === (b.chIdx || 0) ? " active" : "");
+    el.innerHTML = esc(ch.title) + (nc ? `<span class="note-badge">${nc}</span>` : "");
+    el.onclick = () => { showChapter(i); closeSidebar(); };
+    toc.appendChild(el);
+  });
+}
+
+function showChapter(idx) {
+  const b = S.books.find(b => b.id === S.currentBookId);
+  if (!b || !b.chapters || idx < 0 || idx >= b.chapters.length) return;
+  b.chIdx = idx; S.currentChIdx = idx; saveS();
+  const ch = b.chapters[idx];
+  document.getElementById("ch-title").textContent = ch.title;
+  document.getElementById("rt-chapter").textContent = ch.title;
+  const body = document.getElementById("read-body");
+  body.innerHTML = ch.content.split(/\n+/).filter(p => p.trim()).map(p => `<p>${esc(p)}</p>`).join("");
+  document.querySelectorAll(".toc-item").forEach((el, i) => el.classList.toggle("active", i === idx));
+  const rc = document.getElementById("read-content");
+  rc.scrollTop = 0;
+  ttsSents = splitSents(ch.content); ttsSentIdx = 0;
+  document.getElementById("tts-title").textContent = ch.title;
+  document.getElementById("tts-fill").style.width = "0%";
+  if (ttsPlaying) stopTTS();
+  // auto-next chapter on scroll to bottom
+  rc._autoNextBound && rc.removeEventListener("scroll", rc._autoNextBound);
+  rc._autoNextBound = function () {
+    if (rc.scrollTop + rc.clientHeight >= rc.scrollHeight - 60) {
+      const nb = S.books.find(b => b.id === S.currentBookId);
+      if (nb && nb.chapters && idx + 1 < nb.chapters.length) {
+        rc.removeEventListener("scroll", rc._autoNextBound);
+        showChapter(idx + 1);
+        toast("✦ 已进入下一章");
+      }
+    }
+  };
+  rc.addEventListener("scroll", rc._autoNextBound);
+}
+
+function toggleSidebar() { document.getElementById("read-sidebar").classList.toggle("open"); document.getElementById("sb-overlay").classList.toggle("show"); }
+function closeSidebar() { document.getElementById("read-sidebar").classList.remove("open"); document.getElementById("sb-overlay").classList.remove("show"); }
+
+// ════ DOUBLE-TAP TO SHOW/HIDE BOTTOM BAR ════
+let lastTap = 0;
+document.getElementById("read-content").addEventListener("click", function (e) {
+  if (e.target.closest("button,.sel-tt,.note-popup,.read-btmbar")) return;
+  const now = Date.now();
+  if (now - lastTap < 320) {
+    document.getElementById("read-btmbar").classList.toggle("hidden");
+    lastTap = 0;
+  } else { lastTap = now; }
+});
+
+// ════ ANNOTATIONS ════
+let annMode = null, pendingSel = null;
+
+function setMode(t) {
+  annMode = t;
+  document.querySelectorAll(".ann-btn").forEach(b => b.classList.remove("sel"));
+  const map = { "hl-solid": "ab-solid", "hl-dot": "ab-dot", "hl-wave": "ab-wave", "hl-yellow": "ab-yellow", "hl-pink": "ab-pink", "note": "ab-note" };
+  if (t && map[t]) document.getElementById(map[t])?.classList.add("sel");
+}
+
+document.addEventListener("mouseup", onUp);
+document.addEventListener("touchend", e => setTimeout(() => onUp(e), 80));
+
+function onUp(e) {
+  if (e.target.closest("button,input,textarea,select,.sel-tt,.note-popup,.read-btmbar,.read-topbar")) return;
+  const body = document.getElementById("read-body"); if (!body) return;
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.toString().trim()) { hideTT(); return; }
+  const range = sel.getRangeAt(0);
+  if (!body.contains(range.commonAncestorContainer)) { hideTT(); return; }
+  const text = sel.toString().trim(); if (!text) return;
+
+  if (annMode && annMode !== "note") {
+    const r = range.cloneRange(); sel.removeAllRanges(); hideTT();
+    doHL(r, annMode, text); return;
+  }
+  if (annMode === "note") {
+    pendingSel = { text, range: range.cloneRange() }; sel.removeAllRanges(); hideTT(); showNP(e, text, false, null); return;
+  }
+  pendingSel = { text, range: range.cloneRange() };
+  posTT(range);
+}
+
+function posTT(range) {
+  const tt = document.getElementById("sel-tt");
+  const rect = range.getBoundingClientRect();
+  tt.classList.add("show");
+  const w = tt.offsetWidth || 180;
+  let left = rect.left + rect.width / 2 - w / 2;
+  left = Math.max(6, Math.min(left, window.innerWidth - w - 6));
+  tt.style.left = left + "px"; tt.style.top = (rect.top - 50) + "px";
+}
+function hideTT() { document.getElementById("sel-tt").classList.remove("show"); }
+document.addEventListener("mousedown", e => { if (!e.target.closest(".sel-tt")) hideTT(); });
+
+function applyTT(type) {
+  hideTT(); if (!pendingSel) return;
+  if (type === "note") { showNP(null, pendingSel.text, false, null); return; }
+  doHL(pendingSel.range, type, pendingSel.text);
+  pendingSel = null; window.getSelection()?.removeAllRanges();
+}
+
+function doHL(range, type, text) {
+  const span = document.createElement("span"); span.className = type;
+  try { range.surroundContents(span); }
+  catch (e) { try { const f = range.extractContents(); const w = document.createElement("span"); w.className = type; w.appendChild(f); range.insertNode(w); } catch (e2) {} }
+  storeNote(text, type, "", categorize(type));
+  updateBadge();
+  showNP(null, text, true, span);
+}
+
+function categorize(t) { if (t === "hl-solid" || t === "hl-yellow") return "important"; if (t === "hl-dot" || t === "hl-pink") return "secondary"; return "inspiration"; }
+
+function storeNote(quote, type, thought, category) {
+  if (!S.notes[S.currentBookId]) S.notes[S.currentBookId] = [];
+  S.notes[S.currentBookId].push({ id: "n_" + Date.now(), chapterIdx: S.currentChIdx, quote, type, thought, timestamp: new Date().toLocaleString("zh-CN"), category });
+  saveS();
+}
+function updateBadge() {
+  const items = document.querySelectorAll(".toc-item");
+  const nc = (S.notes[S.currentBookId] || []).filter(n => n.chapterIdx === S.currentChIdx).length;
+  const item = items[S.currentChIdx]; if (!item) return;
+  const badge = item.querySelector(".note-badge");
+  if (badge) badge.textContent = nc; else item.innerHTML += `<span class="note-badge">${nc}</span>`;
+}
+
+// ── Note popup ──
+let _npIsHighlight = false, _npAnchorEl = null;
+function showNP(e, text, isHighlight, anchorEl) {
+  _npIsHighlight = !!isHighlight;
+  document.getElementById("np-quote").textContent = text;
+  document.getElementById("np-input").value = "";
+  const p = document.getElementById("note-popup");
+  const body = document.getElementById("read-body");
+  const rc = document.getElementById("read-content");
+
+  let anchorBottom = 0;
+  if (anchorEl) {
+    anchorBottom = anchorEl.offsetTop + anchorEl.offsetHeight + 8;
+  } else if (e) {
+    const rcRect = rc.getBoundingClientRect();
+    const clientY = e.clientY || e.touches?.[0]?.clientY || rcRect.top + 200;
+    anchorBottom = (clientY - rcRect.top) + rc.scrollTop + 12;
+  } else {
+    anchorBottom = rc.scrollTop + 200;
+  }
+
+  const bodyOffsetTop = body.offsetTop;
+  p.style.top = (bodyOffsetTop + anchorBottom) + "px";
+  p.classList.add("show");
+
+  setTimeout(() => {
+    p.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    document.getElementById("np-input").focus();
+  }, 60);
+}
+function cancelNote() { document.getElementById("note-popup").classList.remove("show"); pendingSel = null; window.getSelection()?.removeAllRanges(); }
+function saveNote() {
+  const thought = document.getElementById("np-input").value.trim();
+  if (_npIsHighlight) {
+    const notes = S.notes[S.currentBookId] || [];
+    if (notes.length) notes[notes.length - 1].thought = thought;
+    saveS();
+  } else if (pendingSel) {
+    storeNote(pendingSel.text, "note", thought, "inspiration"); updateBadge(); pendingSel = null;
+  }
+  document.getElementById("note-popup").classList.remove("show");
+  window.getSelection()?.removeAllRanges();
+  toast("✍ 已保存");
+}
+document.addEventListener("mousedown", e => {
+  if (!e.target.closest(".note-popup") && document.getElementById("note-popup").classList.contains("show")) {
+    document.getElementById("note-popup").classList.remove("show");
+    pendingSel = null;
+  }
+});
+
+// ════ NOTES PAGE ════
+function openNotesView() {
+  const b = S.books.find(b => b.id === S.currentBookId); if (!b) return;
+  document.getElementById("notes-title").textContent = "《" + b.title + "》";
+  const sel = document.getElementById("ch-filter");
+  sel.innerHTML = "<option value=\"all\">全部</option>";
+  if (b.chapters) {
+    b.chapters.forEach((ch, i) => { const o = document.createElement("option"); o.value = i; o.textContent = ch.title; sel.appendChild(o); });
+  }
+  sel.value = S.currentChIdx; gotoPage("notes"); renderNotes();
+}
+function renderNotes() {
+  const b = S.books.find(b => b.id === S.currentBookId); if (!b) return;
+  const filter = document.getElementById("ch-filter").value;
+  let ns = S.notes[S.currentBookId] || [];
+  if (filter !== "all") ns = ns.filter(n => n.chapterIdx === parseInt(filter));
+  const el = document.getElementById("notes-list");
+  if (!ns.length) { el.innerHTML = "<div style='color:var(--read-sub);font-size:13px;padding:24px 0;text-align:center'>暂无笔记</div>"; return; }
+  const catIcon = { important: "⭐", secondary: "◆", inspiration: "✦" };
+  el.innerHTML = ns.map(n => `
+    <div class="note-item" id="ni_${n.id}" style="margin-top:10px">
+      <span style="position:absolute;top:8px;right:10px;font-size:12px;opacity:.5" title="${n.category}">${catIcon[n.category] || "✦"}</span>
+      <div class="ni-quote ${n.type || ""}">${esc(n.quote)}</div>
+      ${n.thought ? `<div class="ni-thought">${esc(n.thought)}</div>` : ""}
+      <div class="ni-meta">
+        <span>${n.timestamp} · ${chTitle(n.chapterIdx)}</span>
+        <div class="ni-actions">
+          <button class="ni-ai-btn" onclick="aiSingleNote('${n.id}')">✦ AI</button>
+          <button class="ni-del" onclick="delNote('${n.id}')">删除</button>
+        </div>
+      </div>
+      <div class="ni-ai-result" id="niar_${n.id}"></div>
+    </div>`).join("");
+}
+function chTitle(idx) { return S.books.find(b => b.id === S.currentBookId)?.chapters?.[idx]?.title || "第" + (idx + 1) + "章"; }
+function delNote(id) { S.notes[S.currentBookId] = S.notes[S.currentBookId].filter(n => n.id !== id); saveS(); renderNotes(); toast("笔记已删除"); }
+
+// ════ AI ════
+async function aiSingleNote(noteId) {
+  const key = document.getElementById("ds-key")?.value || S.settings.dsKey;
+  if (!key) { toast("请先在设置中填写 DeepSeek API Key"); openHomeSettings(); return; }
+  const note = S.notes[S.currentBookId]?.find(n => n.id === noteId); if (!note) return;
+  const b = S.books.find(b => b.id === S.currentBookId);
+  const prompt = `你是智慧的阅读助理，请对以下这条笔记进行简短深入的分析（2-3句话）：\n\n书名：《${b?.title}》\n引文："${note.quote}"\n${note.thought ? "读者想法：" + note.thought : ""}\n\n请从思想价值、关联启发角度简述。`;
+  const res = document.getElementById("niar_" + noteId);
+  res.textContent = "✦ 分析中…"; res.classList.add("show");
+  try {
+    const r = await fetch("https://api.deepseek.com/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key }, body: JSON.stringify({ model: "deepseek-chat", messages: [{ role: "user", content: prompt }], max_tokens: 300, temperature: .7 }) });
+    const d = await r.json();
+    res.textContent = d.choices?.[0]?.message?.content || ("失败：" + (d.error?.message || ""));
+  } catch (e) { res.textContent = "网络错误：" + e.message; }
+}
+async function aiAnalyze(mode) {
+  const key = document.getElementById("ds-key")?.value || S.settings.dsKey;
+  if (!key) { toast("请先在设置中填写 DeepSeek API Key"); openHomeSettings(); return; }
+  const filter = document.getElementById("ch-filter").value;
+  let ns = S.notes[S.currentBookId] || [];
+  if (mode === "single" && filter !== "all") ns = ns.filter(n => n.chapterIdx === parseInt(filter));
+  if (!ns.length) { toast("暂无笔记可分析"); return; }
+  const b = S.books.find(b => b.id === S.currentBookId);
+  const prompt = `你是一位智慧的阅读助理。以下是读者在阅读《${b?.title}》时的笔记：\n\n${ns.map(n => `[${n.type}] "${n.quote}"${n.thought ? " 想法：" + n.thought : ""}`).join("\n")}\n\n请帮读者：\n1. ⭐ 识别最重要的核心观点（不超过3条）\n2. ◆ 次要但值得关注的内容\n3. ✦ 灵感与延伸思考\n\n用温和知性的语气，每类不超过3句话。`;
+  const res = document.getElementById("ai-result"); res.textContent = "✦ 正在分析…";
+  document.querySelectorAll(".ai-btn").forEach(b => b.disabled = true);
+  try {
+    const r = await fetch("https://api.deepseek.com/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key }, body: JSON.stringify({ model: "deepseek-chat", messages: [{ role: "user", content: prompt }], max_tokens: 800, temperature: .7 }) });
+    const d = await r.json();
+    res.textContent = d.choices?.[0]?.message?.content || ("失败：" + (d.error?.message || ""));
+  } catch (e) { res.textContent = "网络错误：" + e.message; }
+  document.querySelectorAll(".ai-btn").forEach(b => b.disabled = false);
+}
+
+// ════ TTS — System voices with user selection ════
+let ttsSents = [], ttsSentIdx = 0, ttsPlaying = false;
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2]; let speedIdx = 1;
+let allVoices = [];
+let selectedVoiceURI = ""; // stored in settings
+
+function splitSents(t) { return t.match(/[^。！？\n]{1,120}[。！？\n]?/g) || [t]; }
+
+// Load all available voices
+function refreshVoices() {
+  allVoices = window.speechSynthesis?.getVoices() || [];
+  return allVoices;
+}
+
+// Get Chinese voices sorted: zh voices first, then others
+function getChineseVoices() {
+  refreshVoices();
+  return allVoices.filter(v => v.lang.startsWith("zh"));
+}
+
+// Get the selected voice or best default
+function getSelectedVoice() {
+  refreshVoices();
+  // If user has picked one, use it
+  if (selectedVoiceURI) {
+    const picked = allVoices.find(v => v.voiceURI === selectedVoiceURI);
+    if (picked) return picked;
+  }
+  // Default: first Chinese voice
+  const zh = getChineseVoices();
+  return zh[0] || allVoices[0] || null;
+}
+
+// Populate voice list in settings
+function loadVoiceList() {
+  // Force browser to re-query system voices
+  if (window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+    allVoices = window.speechSynthesis.getVoices();
+  }
+
+  const populateList = () => {
+    const sel = document.getElementById("tts-voice-sel");
+    sel.innerHTML = "";
+
+    const zhVoices = allVoices.filter(v => v.lang.startsWith("zh"));
+    const otherVoices = allVoices.filter(v => !v.lang.startsWith("zh"));
+
+    if (zhVoices.length) {
+      const g1 = document.createElement("optgroup");
+      g1.label = "中文声音（" + zhVoices.length + " 个）";
+      zhVoices.forEach(v => {
+        const o = document.createElement("option");
+        o.value = v.voiceURI;
+        // Clean up name for readability
+        let displayName = v.name;
+        o.textContent = displayName + (v.localService ? "" : " ☁") + " [" + v.lang + "]";
+        if (v.voiceURI === selectedVoiceURI) o.selected = true;
+        g1.appendChild(o);
+      });
+      sel.appendChild(g1);
+    }
+
+    if (otherVoices.length) {
+      const g2 = document.createElement("optgroup");
+      g2.label = "其他语言（" + otherVoices.length + " 个）";
+      otherVoices.forEach(v => {
+        const o = document.createElement("option");
+        o.value = v.voiceURI;
+        o.textContent = v.name + " [" + v.lang + "]";
+        if (v.voiceURI === selectedVoiceURI) o.selected = true;
+        g2.appendChild(o);
+      });
+      sel.appendChild(g2);
+    }
+
+    if (!allVoices.length) {
+      sel.innerHTML = "<option>（未检测到声音，请关闭浏览器重启后再试）</option>";
+    }
+
+    // If nothing selected yet, auto-pick first zh
+    if (!selectedVoiceURI && zhVoices.length) {
+      selectedVoiceURI = zhVoices[0].voiceURI;
+      sel.value = selectedVoiceURI;
+    }
+
+    updateVoiceLabel();
+    toast("🔊 检测到 " + zhVoices.length + " 个中文声音，共 " + allVoices.length + " 个");
+  };
+
+  // Some browsers (Safari) load voices async — wait and retry
+  if (allVoices.length) {
+    populateList();
+  } else {
+    // Try again after a short delay
+    setTimeout(() => {
+      allVoices = window.speechSynthesis?.getVoices() || [];
+      populateList();
+    }, 300);
+  }
+}
+
+function pickVoice() {
+  const sel = document.getElementById("tts-voice-sel");
+  selectedVoiceURI = sel.value;
+  S.settings.selectedVoiceURI = selectedVoiceURI;
+  saveS();
+  updateVoiceLabel();
+}
+
+function previewVoice() {
+  if (!window.speechSynthesis) { toast("浏览器不支持语音"); return; }
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance("你好，这是语音试听效果。");
+  u.lang = "zh-CN";
+  u.rate = 1;
+  const voice = getSelectedVoice();
+  if (voice) u.voice = voice;
+  window.speechSynthesis.speak(u);
+}
+
+// Cycle through Chinese voices in TTS player
+function cycleVoice() {
+  const zhVoices = getChineseVoices();
+  if (zhVoices.length <= 1) { toast("只有一个中文声音可用，可在系统中下载更多"); return; }
+  const curIdx = zhVoices.findIndex(v => v.voiceURI === selectedVoiceURI);
+  const nextIdx = (curIdx + 1) % zhVoices.length;
+  selectedVoiceURI = zhVoices[nextIdx].voiceURI;
+  S.settings.selectedVoiceURI = selectedVoiceURI;
+  saveS();
+  updateVoiceLabel();
+  toast("🔊 " + zhVoices[nextIdx].name);
+  // If playing, restart current segment with new voice
+  if (ttsPlaying) playTTSFrom(ttsSentIdx);
+}
+
+function updateVoiceLabel() {
+  const voice = getSelectedVoice();
+  const label = document.getElementById("tts-voice-label");
+  if (label && voice) {
+    // Show short name
+    let name = voice.name.replace(/Microsoft\s*/i, "").replace(/Google\s*/i, "").replace(/Apple\s*/i, "");
+    if (name.length > 6) name = name.slice(0, 6) + "…";
+    label.textContent = name;
+  }
+}
+
+function startTTS() {
+  if (!window.speechSynthesis) { toast("浏览器不支持语音合成"); return; }
+  const b = S.books.find(b => b.id === S.currentBookId); if (!b || !b.chapters) return;
+  const ch = b.chapters[S.currentChIdx];
+  ttsSents = splitSents(ch.content); ttsSentIdx = 0;
+  document.getElementById("tts-player").classList.add("show");
+  document.getElementById("tts-title").textContent = ch.title;
+  updateVoiceLabel();
+  playTTSFrom(0);
+}
+
+function toggleTTS() {
+  if (ttsPlaying) {
+    ttsPlaying = false;
+    window.speechSynthesis?.pause();
+    document.getElementById("tts-play").textContent = "▶";
+  } else {
+    if (window.speechSynthesis?.paused) {
+      window.speechSynthesis.resume();
+      ttsPlaying = true;
+      document.getElementById("tts-play").textContent = "⏸";
+    } else {
+      playTTSFrom(ttsSentIdx);
+    }
+  }
+}
+
+function stopTTS() {
+  ttsPlaying = false;
+  window.speechSynthesis?.cancel();
+  document.getElementById("tts-play").textContent = "▶";
+}
+
+function ttsSeek(d) {
+  ttsSentIdx = Math.max(0, Math.min(ttsSents.length - 1, ttsSentIdx + d));
+  if (ttsPlaying) playTTSFrom(ttsSentIdx);
+}
+
+function cycleSpeed() {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  document.getElementById("tts-spd").textContent = SPEEDS[speedIdx] + "×";
+}
+
+function closeTTS() {
+  stopTTS();
+  document.getElementById("tts-player").classList.remove("show");
+}
+
+function updProg() {
+  document.getElementById("tts-fill").style.width = (ttsSents.length ? ttsSentIdx / ttsSents.length * 100 : 0) + "%";
+}
+
+function playTTSFrom(idx) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  ttsSentIdx = idx;
+  if (idx >= ttsSents.length) { stopTTS(); return; }
+  ttsPlaying = true;
+  document.getElementById("tts-play").textContent = "⏸";
+  updProg();
+
+  const chunk = ttsSents.slice(idx, idx + 6).join("");
+  const u = new SpeechSynthesisUtterance(chunk);
+  u.lang = "zh-CN";
+  u.rate = SPEEDS[speedIdx];
+
+  const voice = getSelectedVoice();
+  if (voice) u.voice = voice;
+
+  u.onend = () => { if (ttsPlaying) playTTSFrom(idx + 6); };
+  u.onerror = () => { if (ttsPlaying) playTTSFrom(idx + 6); };
+  window.speechSynthesis.speak(u);
+}
+
+// Ensure voices are loaded (some browsers load async)
+if (window.speechSynthesis) {
+  window.speechSynthesis.onvoiceschanged = () => {
+    refreshVoices();
+    // Restore saved selection
+    if (S.settings.selectedVoiceURI) {
+      selectedVoiceURI = S.settings.selectedVoiceURI;
+    }
+    updateVoiceLabel();
+  };
+  window.speechSynthesis.getVoices();
+}
+
+// TTS player drag
+(()=>{
+  const p=document.getElementById("tts-player");let drag=false,ox=0,oy=0;
+  p.addEventListener("mousedown",e=>{if(e.target.closest("button"))return;drag=true;const r=p.getBoundingClientRect();ox=e.clientX-r.left;oy=e.clientY-r.top;p.style.right="auto";p.style.bottom="auto";p.style.left=r.left+"px";p.style.top=r.top+"px";});
+  document.addEventListener("mousemove",e=>{if(!drag)return;p.style.left=(e.clientX-ox)+"px";p.style.top=(e.clientY-oy)+"px";});
+  document.addEventListener("mouseup",()=>drag=false);
+})();
+
+// ════ SETTINGS ════
+function openSettings() {
+  document.getElementById("fs-lbl").textContent = S.settings.fontSize;
+  document.getElementById("lh-lbl").textContent = S.settings.lineHeight.toFixed(2);
+  const f = S.settings.font;
+  document.querySelectorAll("#font-opts .sel-opt").forEach(el => el.classList.toggle("active", el.dataset.font === f));
+  document.getElementById("settings-overlay").classList.add("show");
+}
+function closeSettings() { document.getElementById("settings-overlay").classList.remove("show"); }
+function openHomeSettings() {
+  document.getElementById("ds-key").value = S.settings.dsKey || "";
+  document.getElementById("home-settings-overlay").classList.add("show");
+  // Load voice list
+  setTimeout(() => loadVoiceList(), 100);
+}
+function closeHomeSettings() { document.getElementById("home-settings-overlay").classList.remove("show"); }
+function chFS(d) { S.settings.fontSize = Math.max(12, Math.min(28, S.settings.fontSize + d)); document.getElementById("fs-lbl").textContent = S.settings.fontSize; document.documentElement.style.setProperty("--read-fs", S.settings.fontSize + "px"); saveS(); }
+function chLH(d) { S.settings.lineHeight = +(Math.max(1.3, Math.min(2.8, S.settings.lineHeight + d)).toFixed(2)); document.getElementById("lh-lbl").textContent = S.settings.lineHeight.toFixed(2); document.documentElement.style.setProperty("--read-lh", S.settings.lineHeight); saveS(); }
+function saveKeys() { S.settings.dsKey = document.getElementById("ds-key").value; saveS(); }
+function pickFont(el) {
+  const f = el.dataset.font; S.settings.font = f;
+  document.documentElement.style.setProperty("--read-font", f);
+  document.querySelectorAll("#font-opts .sel-opt").forEach(e => e.classList.remove("active"));
+  el.classList.add("active"); saveS();
+}
+function applySettings() {
+  if (S.theme) document.documentElement.setAttribute("data-theme", S.theme);
+  document.documentElement.style.setProperty("--read-fs", S.settings.fontSize + "px");
+  document.documentElement.style.setProperty("--read-lh", S.settings.lineHeight);
+  if (S.settings.font) document.documentElement.style.setProperty("--read-font", S.settings.font);
+  if (S.shelfView) shelfView = S.shelfView;
+  if (S.settings.selectedVoiceURI) selectedVoiceURI = S.settings.selectedVoiceURI;
+}
+
+// ════ NAV ════
+let pageStack = ["home"];
+function gotoPage(name) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById("page-" + name).classList.add("active");
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.getElementById("nav-" + name)?.classList.add("active");
+  document.getElementById("bnav").style.display = name === "read" ? "none" : "";
+  if (name !== pageStack[pageStack.length - 1]) pageStack.push(name);
+}
+function navBack() { pageStack.pop(); gotoPage(pageStack[pageStack.length - 1] || "home"); }
+
+// ════ STARS ════
+function renderStars() {
+  const bg = document.getElementById("stars-bg"), c = ["✦", "✧", "⋆", "✫"];
+  for (let i = 0; i < 16; i++) {
+    const s = document.createElement("span"); s.className = "star"; s.textContent = c[i % c.length];
+    s.style.cssText = "left:" + Math.random() * 100 + "%;top:" + Math.random() * 100 + "%;font-size:" + (7 + Math.random() * 9) + "px;animation-delay:" + Math.random() * 7 + "s;animation-duration:" + (4 + Math.random() * 4) + "s";
+    bg.appendChild(s);
+  }
+}
+
+// ════ DRAG & DROP ════
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); Array.from(e.dataTransfer.files).forEach(f => { if (f.name.endsWith(".txt")) importTxt(f); else if (f.name.endsWith(".epub")) importEpub(f); }); });
+
+// ════ TOAST ════
+let _tt;
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove("show"), 2600); }
+
+// ════ UTILS ════
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+// ════ MISC UI ════
+function toggleDataMenu() {
+  const m = document.getElementById("data-menu");
+  const showing = m.style.display === "flex";
+  m.style.display = showing ? "none" : "flex";
+  if (!showing) m.style.flexDirection = "column";
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest("#data-btn") && !e.target.closest("#data-menu"))
+    document.getElementById("data-menu").style.display = "none";
+});
+function openApiSettings() { openHomeSettings(); }
+
+// ════ INIT ════
+(async function () {
+  loadS();
+  applySettings();
+  // Restore shelf view toggle state
+  document.getElementById("view-grid").classList.toggle("active", shelfView === "grid");
+  document.getElementById("view-list").classList.toggle("active", shelfView === "list");
+  renderShelf();
+  renderStars();
+})();
+</script>
+</body>
+</html>
